@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Play Remote Control Simulator</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Oxygen, Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
+        background: #000;
+        min-height: 100vh;
+        padding: 20px;
+        color: #fff;
+      }
+
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: 40% 60%;
+        gap: 20px;
+        align-items: start;
+        height: calc(100vh - 40px);
+        max-height: calc(100vh - 40px);
+        padding-right: 20px;
+        overflow: hidden;
+      }
+
+      .device {
+        background: #1a1a1a;
+        border-radius: 20px;
+        padding: 20px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        border: 2px solid #333;
+        user-select: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        height: 100%;
+      }
+
+      .display-container {
+        position: relative;
+        margin: 0 auto 30px;
+        padding: 10px;
+        width: calc(256px + 20px);
+        height: calc(256px + 20px);
+        background: #000;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+      }
+
+      #display {
+        width: 100%;
+        height: 100%;
+        background: #000;
+        image-rendering: pixelated;
+        image-rendering: -moz-crisp-edges;
+        image-rendering: crisp-edges;
+      }
+
+      .controls {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+
+      .encoder-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 15px;
+      }
+
+      .encoder {
+        width: 80px;
+        height: 80px;
+        border: 4px solid #666;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #3a3a3a, #2a2a2a);
+        position: relative;
+        cursor: pointer;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+        transition: all 0.1s;
+      }
+
+      .encoder:hover {
+        border-color: #888;
+      }
+
+      .encoder-indicator {
+        position: absolute;
+        top: 5px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 4px;
+        height: 20px;
+        background: #fff;
+        border-radius: 2px;
+        transform-origin: 50% 35px;
+        transition: transform 0.1s;
+      }
+
+      .encoder-button {
+        width: 60px;
+        height: 60px;
+        border: 3px solid #666;
+        border-radius: 50%;
+        background: linear-gradient(145deg, #4a4a4a, #3a3a3a);
+        cursor: pointer;
+        transition: all 0.1s;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+      }
+
+      .encoder-button:hover {
+        border-color: #888;
+      }
+
+      .encoder-button:active {
+        transform: translateY(2px);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      }
+
+      .encoder-button.pressed {
+        background: linear-gradient(145deg, #3a3a3a, #2a2a2a);
+        transform: translateY(2px);
+      }
+
+      .status-panel {
+        background: #0a0a0a;
+        border-radius: 15px;
+        padding: 20px;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4);
+        border: 2px solid #333;
+        height: 100%;
+        max-height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .status-section {
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #333;
+      }
+
+      .status-section:last-child {
+        margin-bottom: 0;
+        padding-bottom: 0;
+        border-bottom: none;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .status-section h3 {
+        color: #ccc;
+        margin-bottom: 10px;
+        font-size: 1rem;
+        font-weight: bold;
+      }
+
+      .status-item {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        font-size: 1rem;
+      }
+
+      .status-value {
+        color: #fff;
+        font-weight: bold;
+      }
+
+      .connection-status-display {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0;
+        font-size: 1rem;
+        font-weight: bold;
+      }
+
+      .status-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #666;
+        transition: background 0.3s;
+      }
+
+      .status-dot.connected {
+        background: #4caf50;
+        box-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+      }
+
+      .status-dot.disconnected {
+        background: #f44336;
+        box-shadow: 0 0 8px rgba(244, 67, 54, 0.5);
+      }
+
+      .connection-status-display .connected {
+        color: #4caf50;
+      }
+
+      .connection-status-display .disconnected {
+        color: #f44336;
+      }
+
+      .debug-log {
+        flex: 1;
+        min-height: 200px;
+        overflow-y: auto;
+        font-size: 1rem;
+        line-height: 1.3;
+      }
+
+      .debug-message {
+        margin-bottom: 5px;
+        padding: 3px 5px;
+        word-break: break-all;
+      }
+
+      .debug-message.outgoing {
+        background: rgba(74, 158, 255, 0.1);
+        border-left: 3px solid #4a9eff;
+        color: #4a9eff;
+      }
+
+      .debug-message.incoming {
+        background: rgba(76, 175, 80, 0.1);
+        border-left: 3px solid #4caf50;
+        color: #4caf50;
+      }
+
+      .debug-message.system {
+        background: rgba(255, 255, 255, 0.1);
+        border-left: 3px solid #fff;
+        color: #ccc;
+      }
+
+      .debug-message .timestamp {
+        color: #666;
+        font-size: 1rem;
+      }
+
+      .websocket-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .websocket-controls input,
+      .websocket-controls select {
+        background: #333;
+        border: 1px solid #555;
+        color: #fff;
+        padding: 8px;
+        border-radius: 5px;
+        font-size: 1rem;
+      }
+
+      .websocket-controls select option {
+        background: #333;
+        color: #fff;
+      }
+
+      .websocket-controls button {
+        background: #555;
+        border: 1px solid #777;
+        color: white;
+        padding: 8px 12px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 1rem;
+        transition: background 0.2s;
+      }
+
+      .websocket-controls button:hover {
+        background: #777;
+        border-color: #999;
+      }
+
+      .websocket-controls button:disabled {
+        background: #666;
+        cursor: not-allowed;
+      }
+
+      .percentage-display {
+        font-size: 1rem;
+        font-weight: bold;
+        color: #ccc;
+        text-align: center;
+        margin: 10px 0;
+      }
+
+      @media (max-width: 1024px) {
+        .container {
+          grid-template-columns: 1fr;
+          gap: 20px;
+          height: auto;
+          max-height: none;
+          overflow: visible;
+        }
+
+        .device {
+          height: auto;
+          padding: 15px;
+        }
+
+        .display-container {
+          width: 200px;
+          height: 200px;
+          margin-bottom: 15px;
+        }
+
+        .status-panel {
+          height: auto;
+          overflow: visible;
+        }
+
+        .debug-log {
+          height: 200px;
+          flex: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="device">
+        <div class="display-container">
+          <canvas id="display" width="128" height="128"></canvas>
+        </div>
+
+        <div class="controls">
+          <div class="encoder-container">
+            <div class="encoder" id="encoder">
+              <div class="encoder-indicator" id="encoderIndicator"></div>
+            </div>
+            <div class="percentage-display" id="percentageDisplay">50%</div>
+            <div class="encoder-button" id="encoderButton"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-panel">
+        <div class="status-section">
+          <div class="websocket-controls">
+            <select id="deviceTypeInput">
+              <option value="play-remote" selected>play-remote</option>
+            </select>
+            <select id="deviceIdInput">
+              <option value="001" selected>001</option>
+              <option value="002">002</option>
+              <option value="003">003</option>
+              <option value="004">004</option>
+              <option value="005">005</option>
+              <option value="006">006</option>
+              <option value="007">007</option>
+              <option value="008">008</option>
+              <option value="009">009</option>
+              <option value="010">010</option>
+            </select>
+            <input
+              type="text"
+              id="wsUrlInput"
+              placeholder="WebSocket Server"
+              value="ws://play-machine-server.noshado.ws"
+            />
+            <input type="text" id="apiKeyInput" placeholder="API Key" />
+            <div class="connection-status-display">
+              <span class="status-dot" id="statusDot"></span>
+              <span id="connectionStatus" class="disconnected"
+                >Disconnected</span
+              >
+            </div>
+            <button id="wsToggle">Connect</button>
+          </div>
+        </div>
+
+        <div class="status-section">
+          <div class="debug-log" id="debugLog">
+            <div class="debug-message system">Debug log initialized...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Device configuration (set by applyConfiguration function)
+      let DEVICE_ID = "";
+      let DEVICE_TYPE = "";
+      let WEBSOCKET_SERVER = "";
+      let API_KEY = "";
+      const DISPLAY_WIDTH = 128;
+      const DISPLAY_HEIGHT = 128;
+
+      // Device state
+      let currentView = "MENU"; // MENU, INPUT_TEST, REMOTE, SLEEP
+      let encoderPosition = 0;
+      let encoderPercentage = 50;
+      let buttonPressed = false;
+      let menuSelectedIndex = 0;
+      let socketConnected = false;
+      let batteryPercentage = 85;
+      let usbPowered = true;
+      let controlName = "";
+      let controlLabel = "";
+      let controlValue = 0;
+      let lastButtonPress = 0;
+      let longPressTriggered = false;
+
+      // WebSocket connection
+      let websocket = null;
+
+      // Menu items (matching Arduino)
+      const menuItems = ["INPT TST", "REMOTE", "SLEEP"];
+
+      // Get DOM elements
+      const canvas = document.getElementById("display");
+      const ctx = canvas.getContext("2d");
+      const encoder = document.getElementById("encoder");
+      const encoderIndicator = document.getElementById("encoderIndicator");
+      const encoderButton = document.getElementById("encoderButton");
+      const percentageDisplay = document.getElementById("percentageDisplay");
+
+      // Configuration controls
+      const deviceTypeInput = document.getElementById("deviceTypeInput");
+      const deviceIdInput = document.getElementById("deviceIdInput");
+      const wsUrlInput = document.getElementById("wsUrlInput");
+      const apiKeyInput = document.getElementById("apiKeyInput");
+      const wsToggle = document.getElementById("wsToggle");
+      const connectionStatus = document.getElementById("connectionStatus");
+      const statusDot = document.getElementById("statusDot");
+
+      // Debug controls
+      const debugLog = document.getElementById("debugLog");
+
+      // Initialize display
+      function initDisplay() {
+        // Scale canvas for crisp rendering
+        const scale = 2;
+        canvas.width = DISPLAY_WIDTH * scale;
+        canvas.height = DISPLAY_HEIGHT * scale;
+        canvas.style.width = DISPLAY_WIDTH * 2 + "px";
+        canvas.style.height = DISPLAY_HEIGHT * 2 + "px";
+        ctx.scale(scale, scale);
+
+        // Set default styles for monospace display
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "8px monospace";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+      }
+
+      // Clear display
+      function clearDisplay() {
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+      }
+
+      // Draw text on display
+      function drawText(text, x, y, size = 8) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `${size}px monospace`;
+        ctx.fillText(text, x, y);
+      }
+
+      // Draw line on display
+      function drawLine(x1, y1, x2, y2) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      // Draw pixel (for progress bars and effects)
+      function drawPixel(x, y, color = "#ffffff") {
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, 1, 1);
+      }
+
+      // Main display update function
+      function updateDisplay() {
+        clearDisplay();
+
+        switch (currentView) {
+          case "MENU":
+            drawMainMenu();
+            break;
+          case "INPUT_TEST":
+            drawInputTest();
+            break;
+          case "REMOTE":
+            drawRemoteView();
+            break;
+          case "SLEEP":
+            drawSleepView();
+            break;
+        }
+      }
+
+      // Draw main menu
+      function drawMainMenu() {
+        // Title
+        drawText(`RMT ${DEVICE_ID}`, 0, 0, 8);
+        drawLine(0, 12, DISPLAY_WIDTH, 12);
+
+        // Menu items
+        let y = 24;
+        for (let i = 0; i < menuItems.length; i++) {
+          if (i === menuSelectedIndex) {
+            drawText(">", 5, y, 16);
+          }
+          drawText(menuItems[i], 20, y, 16);
+          y += 20;
+        }
+      }
+
+      // Draw input test view
+      function drawInputTest() {
+        // Title
+        drawText(`RMT ${DEVICE_ID}`, 0, 0, 8);
+        drawLine(0, 12, DISPLAY_WIDTH, 12);
+
+        // Encoder info
+        drawText("INPUT TEST", 0, 20, 8);
+        drawText(`Encoder: ${encoderPercentage}%`, 0, 35, 8);
+        drawText(`Position: ${encoderPosition}`, 0, 50, 8);
+        drawText(`Button: ${buttonPressed ? "PRESSED" : "RELEASED"}`, 0, 65, 8);
+
+        // Battery status
+        drawText(
+          `Batt: ${batteryPercentage}%${usbPowered ? " (USB)" : ""}`,
+          0,
+          95,
+          8
+        );
+      }
+
+      // Draw remote control view
+      function drawRemoteView() {
+        // Title on left
+        drawText(`RMT ${DEVICE_ID}`, 0, 0, 8);
+
+        // Control label on right (above the line) if available
+        if (controlLabel) {
+          const truncatedLabel =
+            controlLabel.length > 16
+              ? controlLabel.substring(0, 13) + "..."
+              : controlLabel;
+
+          // Calculate position to right-align the text
+          const labelWidth = truncatedLabel.length * 6; // Approximate width for size 8 font
+          const x = DISPLAY_WIDTH - labelWidth;
+          drawText(truncatedLabel, x, 0, 8);
+        }
+
+        // Horizontal line below title and label
+        drawLine(0, 12, DISPLAY_WIDTH, 12);
+
+        // Large percentage display
+        const percentText = `${encoderPercentage}%`;
+        const textWidth = percentText.length * 18; // Approximate width for size 24
+        const x = (DISPLAY_WIDTH - textWidth) / 2;
+        drawText(percentText, x, 35, 24);
+
+        // Progress bar at bottom
+        drawProgressBar();
+      }
+
+      // Draw sleep view
+      function drawSleepView() {
+        drawText("SLEEP MODE", 0, 0, 8);
+        drawLine(0, 12, DISPLAY_WIDTH, 12);
+
+        drawText("Status:", 0, 20, 8);
+        drawText("Press button again", 0, 35, 8);
+        drawText("to go to sleep", 0, 45, 8);
+
+        drawText(`Battery: ${batteryPercentage}%`, 0, 95, 8);
+        drawText("Long press: Back to menu", 0, 110, 8);
+      }
+
+      // Draw progress bar
+      function drawProgressBar() {
+        const barY = DISPLAY_HEIGHT - 12;
+        const fillWidth = (encoderPercentage * DISPLAY_WIDTH) / 100;
+
+        // Draw dithered top line
+        for (let x = 0; x < DISPLAY_WIDTH; x += 3) {
+          drawPixel(x, barY);
+        }
+
+        // Fill bar
+        for (let y = barY + 1; y < DISPLAY_HEIGHT; y++) {
+          for (let x = 0; x < fillWidth; x++) {
+            // Simple dither pattern
+            if ((x + y) % 3 !== 0) {
+              drawPixel(x, y);
+            }
+          }
+        }
+      }
+
+      // Handle encoder rotation
+      function handleEncoderRotation(delta) {
+        if (currentView === "MENU") {
+          if (delta > 0) {
+            // Counter-clockwise - previous item
+            if (menuSelectedIndex > 0) {
+              menuSelectedIndex--;
+            }
+          } else {
+            // Clockwise - next item
+            if (menuSelectedIndex < menuItems.length - 1) {
+              menuSelectedIndex++;
+            }
+          }
+        } else {
+          // In other views, adjust encoder percentage
+          encoderPosition += delta;
+          encoderPercentage = Math.max(
+            0,
+            Math.min(100, encoderPercentage - delta)
+          ); // Invert for intuitive direction
+        }
+
+        updateDisplay();
+        updateStatus();
+
+        // Send WebSocket update if connected and not in menu
+        if (socketConnected && currentView !== "MENU") {
+          sendWebSocketUpdate();
+        }
+      }
+
+      // Handle button press
+      function handleButtonPress() {
+        const now = Date.now();
+        lastButtonPress = now;
+        longPressTriggered = false;
+        buttonPressed = true;
+
+        updateStatus();
+        updateDisplay();
+
+        // Send WebSocket update
+        if (socketConnected && currentView !== "MENU") {
+          sendButtonUpdate();
+        }
+
+        // Check for long press after delay
+        setTimeout(() => {
+          if (
+            buttonPressed &&
+            !longPressTriggered &&
+            Date.now() - lastButtonPress >= 1000
+          ) {
+            handleLongPress();
+          }
+        }, 1000);
+      }
+
+      // Handle button release
+      function handleButtonRelease() {
+        const wasPressed = buttonPressed;
+        buttonPressed = false;
+
+        updateStatus();
+        updateDisplay();
+
+        if (wasPressed && !longPressTriggered) {
+          handleShortPress();
+        }
+
+        // Send WebSocket update
+        if (socketConnected && currentView !== "MENU") {
+          sendButtonUpdate();
+        }
+      }
+
+      // Handle short button press
+      function handleShortPress() {
+        if (currentView === "MENU") {
+          // Navigate to selected view
+          switch (menuSelectedIndex) {
+            case 0:
+              currentView = "INPUT_TEST";
+              break;
+            case 1:
+              currentView = "REMOTE";
+              break;
+            case 2:
+              currentView = "SLEEP";
+              break;
+          }
+        } else if (currentView === "SLEEP") {
+          // In sleep view, simulate going to sleep
+          alert("Device would enter deep sleep mode here");
+          currentView = "MENU";
+        }
+
+        updateStatus();
+        updateDisplay();
+      }
+
+      // Handle long button press
+      function handleLongPress() {
+        longPressTriggered = true;
+
+        if (currentView !== "MENU") {
+          currentView = "MENU";
+          updateStatus();
+          updateDisplay();
+        }
+      }
+
+      // Update status display
+      function updateStatus() {
+        percentageDisplay.textContent = `${encoderPercentage}%`;
+
+        // Update encoder indicator rotation
+        const rotation = (encoderPercentage / 100) * 360;
+        encoderIndicator.style.transform = `translateX(-50%) rotate(${rotation}deg)`;
+      }
+
+      // Update connection status display
+      function updateConnectionStatus() {
+        if (socketConnected) {
+          connectionStatus.textContent = "CONNECTED";
+          connectionStatus.className = "connected";
+          statusDot.className = "status-dot connected";
+          wsToggle.textContent = "Disconnect";
+        } else {
+          connectionStatus.textContent = "DISCONNECTED";
+          connectionStatus.className = "disconnected";
+          statusDot.className = "status-dot disconnected";
+          wsToggle.textContent = "Connect";
+        }
+      }
+
+      // Debug logging functions
+      function addDebugMessage(type, message, data = null) {
+        const timestamp = new Date().toLocaleTimeString();
+        const messageDiv = document.createElement("div");
+        messageDiv.className = `debug-message ${type}`;
+
+        let content = `<span class="timestamp">[${timestamp}]</span> ${message}`;
+        if (data) {
+          content += `<br><pre>${JSON.stringify(data, null, 2)}</pre>`;
+        }
+
+        messageDiv.innerHTML = content;
+
+        // Insert at the top (latest messages first)
+        if (debugLog.firstChild) {
+          debugLog.insertBefore(messageDiv, debugLog.firstChild);
+        } else {
+          debugLog.appendChild(messageDiv);
+        }
+
+        // Keep only last 50 messages to prevent memory issues
+        while (debugLog.children.length > 50) {
+          debugLog.removeChild(debugLog.lastChild);
+        }
+      }
+
+      // URL parameter functions
+      function getUrlParameter(name) {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get(name);
+      }
+
+      // LocalStorage functions
+      function saveConfigToStorage() {
+        const config = {
+          deviceType: deviceTypeInput.value,
+          deviceId: deviceIdInput.value,
+          wsUrl: wsUrlInput.value,
+          apiKey: apiKeyInput.value
+        };
+        localStorage.setItem(
+          "playRemoteSimulatorConfig",
+          JSON.stringify(config)
+        );
+      }
+
+      function loadConfigFromStorage() {
+        try {
+          const config = localStorage.getItem("playRemoteSimulatorConfig");
+          if (config) {
+            const parsed = JSON.parse(config);
+            deviceTypeInput.value = parsed.deviceType || "";
+            deviceIdInput.value = parsed.deviceId || "";
+            wsUrlInput.value = parsed.wsUrl || "";
+            apiKeyInput.value = parsed.apiKey || "";
+          }
+        } catch (error) {
+          console.error("Error loading config from localStorage:", error);
+        }
+      }
+
+      function loadConfigFromUrl() {
+        const urlApiKey = getUrlParameter("apiKey");
+        if (urlApiKey) {
+          apiKeyInput.value = urlApiKey;
+          console.log("API key loaded from URL parameter:", urlApiKey);
+          // Trigger input event to ensure UI updates
+          apiKeyInput.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+
+      // Apply configuration from inputs
+      function applyConfiguration() {
+        DEVICE_TYPE = deviceTypeInput.value || "play-remote";
+        DEVICE_ID = deviceIdInput.value || "001";
+        WEBSOCKET_SERVER =
+          wsUrlInput.value || "ws://play-machine-server.noshado.ws";
+        API_KEY = apiKeyInput.value;
+
+        console.log("Configuration applied:", {
+          DEVICE_TYPE,
+          DEVICE_ID,
+          WEBSOCKET_SERVER,
+          API_KEY: API_KEY.substring(0, 8) + "..." // Only show first 8 chars for security
+        });
+
+        updateStatus();
+        updateDisplay();
+      }
+
+      // WebSocket functions
+      function connectWebSocket() {
+        try {
+          addDebugMessage(
+            "system",
+            `Attempting to connect to: ${WEBSOCKET_SERVER}`
+          );
+          websocket = new WebSocket(WEBSOCKET_SERVER);
+
+          websocket.onopen = () => {
+            console.log("WebSocket connected");
+            addDebugMessage("system", "WebSocket connection established");
+            socketConnected = true;
+            updateConnectionStatus();
+            updateStatus();
+            updateDisplay();
+
+            // Send registration
+            sendRegistration();
+          };
+
+          websocket.onmessage = (event) => {
+            console.log("WebSocket message:", event.data);
+            let messageData;
+            try {
+              messageData = JSON.parse(event.data);
+              addDebugMessage("incoming", "Received message", messageData);
+            } catch (e) {
+              addDebugMessage(
+                "incoming",
+                "Received raw message: " + event.data
+              );
+            }
+            handleWebSocketMessage(event.data);
+          };
+
+          websocket.onclose = () => {
+            console.log("WebSocket disconnected");
+            addDebugMessage("system", "WebSocket connection closed");
+            socketConnected = false;
+            updateConnectionStatus();
+            updateStatus();
+            updateDisplay();
+          };
+
+          websocket.onerror = (error) => {
+            console.error("WebSocket error:", error);
+            addDebugMessage("system", "WebSocket error: " + error.message);
+            socketConnected = false;
+            updateConnectionStatus();
+            updateStatus();
+          };
+        } catch (error) {
+          console.error("Failed to connect WebSocket:", error);
+          addDebugMessage("system", "Connection failed: " + error.message);
+          alert(
+            "Failed to connect to WebSocket. Make sure the server is running."
+          );
+        }
+      }
+
+      function disconnectWebSocket() {
+        if (websocket) {
+          addDebugMessage("system", "Manually disconnecting WebSocket");
+          websocket.close();
+        }
+      }
+
+      function toggleWebSocket() {
+        if (socketConnected) {
+          disconnectWebSocket();
+        } else {
+          connectWebSocket();
+        }
+      }
+
+      function sendRegistration() {
+        if (websocket && websocket.readyState === WebSocket.OPEN) {
+          const message = {
+            action: "remoteRegistration",
+            apiKey: API_KEY,
+            data: {
+              deviceType: DEVICE_TYPE,
+              deviceId: DEVICE_ID
+            }
+          };
+          console.log("Sending registration:", message);
+          addDebugMessage("outgoing", "Sending registration", message);
+          websocket.send(JSON.stringify(message));
+        }
+      }
+
+      function sendWebSocketUpdate() {
+        if (websocket && websocket.readyState === WebSocket.OPEN) {
+          const message = {
+            action: "remoteSerialData",
+            apiKey: API_KEY,
+            data: {
+              deviceType: DEVICE_TYPE,
+              deviceId: DEVICE_ID,
+              value: encoderPercentage
+            }
+          };
+          addDebugMessage("outgoing", "Sending encoder data", message);
+          websocket.send(JSON.stringify(message));
+        }
+      }
+
+      function sendButtonUpdate() {
+        if (websocket && websocket.readyState === WebSocket.OPEN) {
+          const message = {
+            action: "remoteSerialData",
+            apiKey: API_KEY,
+            data: {
+              deviceType: DEVICE_TYPE,
+              deviceId: DEVICE_ID,
+              encoderButton: buttonPressed
+            }
+          };
+          addDebugMessage("outgoing", "Sending button state", message);
+          websocket.send(JSON.stringify(message));
+        }
+      }
+
+      function handleWebSocketMessage(data) {
+        try {
+          const message = JSON.parse(data);
+
+          if (message.action === "parameterChanged") {
+            const {
+              controlName: name,
+              controlLabel: label,
+              value,
+              deviceId
+            } = message.data;
+
+            if (deviceId === DEVICE_ID) {
+              controlName = name;
+              controlLabel = label;
+              controlValue = value;
+              encoderPercentage = value;
+
+              console.log("Parameter received:", { name, label, value });
+              updateStatus();
+              updateDisplay();
+            }
+          }
+        } catch (error) {
+          console.error("Error parsing WebSocket message:", error);
+        }
+      }
+
+      // Event listeners
+      let mouseDown = false;
+      let startY = 0;
+
+      encoder.addEventListener("mousedown", (e) => {
+        mouseDown = true;
+        startY = e.clientY;
+      });
+
+      document.addEventListener("mousemove", (e) => {
+        if (mouseDown) {
+          const deltaY = startY - e.clientY;
+          if (Math.abs(deltaY) > 5) {
+            handleEncoderRotation(deltaY > 0 ? 1 : -1);
+            startY = e.clientY;
+          }
+        }
+      });
+
+      document.addEventListener("mouseup", () => {
+        mouseDown = false;
+      });
+
+      // Touch support for mobile
+      encoder.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        mouseDown = true;
+        startY = e.touches[0].clientY;
+      });
+
+      encoder.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        if (mouseDown) {
+          const deltaY = startY - e.touches[0].clientY;
+          if (Math.abs(deltaY) > 5) {
+            handleEncoderRotation(deltaY > 0 ? 1 : -1);
+            startY = e.touches[0].clientY;
+          }
+        }
+      });
+
+      encoder.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        mouseDown = false;
+      });
+
+      encoderButton.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        encoderButton.classList.add("pressed");
+        handleButtonPress();
+      });
+
+      encoderButton.addEventListener("mouseup", (e) => {
+        e.preventDefault();
+        encoderButton.classList.remove("pressed");
+        handleButtonRelease();
+      });
+
+      // Touch support for button
+      encoderButton.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        encoderButton.classList.add("pressed");
+        handleButtonPress();
+      });
+
+      encoderButton.addEventListener("touchend", (e) => {
+        e.preventDefault();
+        encoderButton.classList.remove("pressed");
+        handleButtonRelease();
+      });
+
+      // Configuration input event listeners (save and apply on change)
+      function onConfigChange() {
+        saveConfigToStorage();
+        applyConfiguration();
+      }
+
+      deviceTypeInput.addEventListener("change", onConfigChange);
+      deviceIdInput.addEventListener("change", onConfigChange);
+      wsUrlInput.addEventListener("input", onConfigChange);
+      apiKeyInput.addEventListener("input", onConfigChange);
+
+      // WebSocket controls
+      wsToggle.addEventListener("click", toggleWebSocket);
+
+      // Keyboard controls
+      document.addEventListener("keydown", (e) => {
+        switch (e.key) {
+          case "ArrowUp":
+            e.preventDefault();
+            handleEncoderRotation(1);
+            break;
+          case "ArrowDown":
+            e.preventDefault();
+            handleEncoderRotation(-1);
+            break;
+          case " ":
+          case "Enter":
+            e.preventDefault();
+            handleButtonPress();
+            break;
+        }
+      });
+
+      document.addEventListener("keyup", (e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          handleButtonRelease();
+        }
+      });
+
+      // Initialize
+      initDisplay();
+      loadConfigFromStorage(); // Load saved config first
+      loadConfigFromUrl(); // Load API key from URL parameter (overrides localStorage)
+      applyConfiguration(); // Apply configuration (with loaded or default values)
+      updateConnectionStatus(); // Update initial connection status
+      updateDisplay();
+      updateStatus();
+
+      // Auto-connect to WebSocket on page load
+      connectWebSocket();
+
+      // Simulate some battery drain over time
+      setInterval(() => {
+        if (!usbPowered && batteryPercentage > 0) {
+          batteryPercentage--;
+          updateStatus();
+          if (currentView === "INPUT_TEST" || currentView === "SLEEP") {
+            updateDisplay();
+          }
+        }
+      }, 30000); // Drain 1% every 30 seconds when not USB powered
+    </script>
+  </body>
+</html>
